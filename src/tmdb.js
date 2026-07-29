@@ -2,8 +2,23 @@ const API_BASE = 'https://api.themoviedb.org/3';
 const LANGUAGE = 'es-ES';
 const REGION = 'VE';
 const CACHE_TTL_MS = 5 * 60 * 1000;
+const CACHE_MAX_ENTRIES = 300;
 
 const cache = new Map();
+
+function cacheSet(key, data) {
+   // Purga entradas vencidas antes de insertar para no crecer sin límite
+   // (proceso persistente en Railway: sin esto, cada búsqueda única quedaba en memoria para siempre).
+   const now = Date.now();
+   for (const [k, v] of cache) {
+      if (now - v.at >= CACHE_TTL_MS) cache.delete(k);
+   }
+   if (cache.size >= CACHE_MAX_ENTRIES) {
+      const oldestKey = cache.keys().next().value;
+      cache.delete(oldestKey);
+   }
+   cache.set(key, { data, at: now });
+}
 
 function normalizeListItem(m) {
    return {
@@ -48,11 +63,13 @@ async function get(endpoint, params = {}) {
    const res = await fetch(cacheKey, { headers: { accept: 'application/json' } });
    if (!res.ok) {
       const err = new Error(`TMDB respondió ${res.status} ${res.statusText}`);
-      err.status = res.status >= 400 && res.status < 500 ? 502 : 502;
+      // 404 de TMDB (película inexistente) se conserva tal cual; el resto se
+      // reporta como 502 porque es un fallo del proveedor externo, no nuestro.
+      err.status = res.status === 404 ? 404 : 502;
       throw err;
    }
    const data = await res.json();
-   cache.set(cacheKey, { data, at: Date.now() });
+   cacheSet(cacheKey, data);
    return data;
 }
 

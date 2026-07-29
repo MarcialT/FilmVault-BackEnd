@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { query } from '../db.js';
+import { pool, query } from '../db.js';
 import { uuid, nowISO } from '../util.js';
 
 const router = Router();
@@ -10,15 +10,38 @@ const DEFAULT_COLLECTIONS = [
    { name: 'Favoritas', description: 'Mis imprescindibles', color: '#f5c518' },
 ];
 
-async function seedDefaultCollections(userId) {
-   const now = nowISO();
-   for (let i = 0; i < DEFAULT_COLLECTIONS.length; i++) {
-      const c = DEFAULT_COLLECTIONS[i];
-      await query(
-         `insert into collections (id, user_id, name, description, color, sort_order, created_at)
-          values ($1, $2, $3, $4, $5, $6, $7)`,
-         [uuid(), userId, c.name, c.description, c.color, i, now]
-      );
+async function seedDefaultCollectionsIfEmpty(userId) {
+   // pg_advisory_xact_lock serializa este bloque por usuario: si dos pestañas
+   // llegan a la vez para un usuario nuevo, la segunda espera a que la primera
+   // termine (y libere el lock al hacer commit) y ya encuentra colecciones,
+   // evitando sembrar el set por defecto duplicado.
+   const client = await pool.connect();
+   try {
+      await client.query('begin');
+      await client.query('select pg_advisory_xact_lock(hashtext($1))', [userId]);
+
+      const { rows: existing } = await client.query('select 1 from collections where user_id = $1 limit 1', [
+         userId,
+      ]);
+
+      if (existing.length === 0) {
+         const now = nowISO();
+         for (let i = 0; i < DEFAULT_COLLECTIONS.length; i++) {
+            const c = DEFAULT_COLLECTIONS[i];
+            await client.query(
+               `insert into collections (id, user_id, name, description, color, sort_order, created_at)
+                values ($1, $2, $3, $4, $5, $6, $7)`,
+               [uuid(), userId, c.name, c.description, c.color, i, now]
+            );
+         }
+      }
+
+      await client.query('commit');
+   } catch (err) {
+      await client.query('rollback').catch(() => {});
+      throw err;
+   } finally {
+      client.release();
    }
 }
 
@@ -26,10 +49,7 @@ router.get('/', async (req, res, next) => {
    try {
       const userId = req.userId;
 
-      const { rows: existing } = await query('select 1 from collections where user_id = $1 limit 1', [userId]);
-      if (existing.length === 0) {
-         await seedDefaultCollections(userId);
-      }
+      await seedDefaultCollectionsIfEmpty(userId);
 
       const { rows: collectionRows } = await query(
          `select c.id, c.name, c.description, c.color, c.cover_movie_id as "coverMovieId",

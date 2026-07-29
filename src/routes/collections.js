@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { query } from '../db.js';
+import { pool, query } from '../db.js';
 
 const router = Router();
 
@@ -30,19 +30,28 @@ router.post('/', async (req, res, next) => {
 });
 
 router.post('/reorder', async (req, res, next) => {
+   const { order } = req.body || {};
+   if (!Array.isArray(order)) return res.status(400).json({ error: 'Se esperaba { order: string[] }.' });
+
+   // Una sola transacción: si cualquier update falla, se revierte todo el
+   // reorden en vez de dejar unas colecciones con sort_order nuevo y otras viejo.
+   const client = await pool.connect();
    try {
-      const { order } = req.body || {};
-      if (!Array.isArray(order)) return res.status(400).json({ error: 'Se esperaba { order: string[] }.' });
-
-      await Promise.all(
-         order.map((id, index) =>
-            query('update collections set sort_order = $1 where id = $2 and user_id = $3', [index, id, req.userId])
-         )
-      );
-
+      await client.query('begin');
+      for (let index = 0; index < order.length; index++) {
+         await client.query('update collections set sort_order = $1 where id = $2 and user_id = $3', [
+            index,
+            order[index],
+            req.userId,
+         ]);
+      }
+      await client.query('commit');
       res.status(204).end();
    } catch (err) {
+      await client.query('rollback').catch(() => {});
       next(err);
+   } finally {
+      client.release();
    }
 });
 
