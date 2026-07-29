@@ -29,7 +29,7 @@ app.use(
          }
          callback(new Error('Origen no permitido por CORS.'));
       },
-      allowedHeaders: ['Content-Type', 'x-user-id'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
    })
 );
 

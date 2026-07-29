@@ -1,15 +1,28 @@
 import { query } from '../db.js';
+import { supabaseAdmin } from '../supabaseAdmin.js';
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const knownUsers = new Set();
 
+// Antes, la identidad venía de un header x-user-id que el propio cliente
+// elegía (sin verificación alguna) — cualquiera que conociera/filtrara el
+// UUID de otra persona podía suplantarla por completo (IDOR total). Ahora el
+// cliente manda el JWT que Supabase Auth emite tras el login, y se verifica
+// contra Supabase antes de confiar en el id.
 export async function requireUser(req, res, next) {
-   const userId = req.get('x-user-id');
-   if (!userId || !UUID_RE.test(userId)) {
-      return res.status(400).json({ error: 'Falta o es inválido el header x-user-id.' });
+   const authHeader = req.get('authorization') || '';
+   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
+   if (!token) {
+      return res.status(401).json({ error: 'Falta el header Authorization: Bearer <token>.' });
    }
 
+   const { data, error } = await supabaseAdmin.auth.getUser(token);
+   if (error || !data?.user) {
+      return res.status(401).json({ error: 'Token de sesión inválido o expirado.' });
+   }
+
+   const userId = data.user.id;
    req.userId = userId;
+   req.userEmail = data.user.email;
 
    if (!knownUsers.has(userId)) {
       try {
