@@ -51,48 +51,6 @@ usado para la base de datos (**Project Settings → API**). La secret key
 
 ---
 
-## 🚀 Desplegar
-
-### 1. Base de datos — Supabase
-
-1. Crea un proyecto en <https://supabase.com>.
-2. Ve a **Project Settings → Database → Connection string → URI** y copia la
-   cadena. **Usa el puerto `6543` (Transaction pooler), no el `5432`**: el
-   `5432` directo lo bloquean/resetean muchas redes (ISP, redes corporativas)
-   y además Railway funciona mejor contra el pooler.
-3. Pega esa URL en `DATABASE_URL`.
-   > Si al migrar ves `ECONNRESET` o `timeout expired`, es casi siempre el
-   > puerto `5432` bloqueado por tu red — cambia a `6543` en la URL.
-4. Corre las migraciones desde tu máquina apuntando a esa URL:
-   ```bash
-   npm run migrate
-   ```
-   (o pega el contenido de [`migrations/001_init.sql`](migrations/001_init.sql)
-   directamente en el **SQL Editor** de Supabase).
-
-### 2. API — Railway
-
-1. Crea un proyecto nuevo en <https://railway.app> → **Deploy from GitHub repo**
-   (sube esta carpeta `FilmVault-Backend` como repositorio, o usa
-   `railway up` desde la CLI).
-2. Railway detecta Node.js automáticamente y ejecuta `npm install` + `npm start`.
-3. En **Variables**, agrega:
-   - `DATABASE_URL` → la cadena de Supabase.
-   - `TMDB_API_KEY` → tu API key de <https://www.themoviedb.org/settings/api>.
-   - `SUPABASE_URL` / `SUPABASE_SECRET_KEY` → de **Project Settings → API**.
-   - `CORS_ORIGIN` → la URL de tu frontend en Vercel (ej.
-     `https://filmvault.vercel.app`). Puedes poner varias separadas por coma.
-   - Railway ya inyecta `PORT` automáticamente, no hace falta definirlo.
-   - Requiere **Node.js 22+** (`@supabase/supabase-js` necesita WebSocket
-     nativo); ya está fijado en `engines` de `package.json`.
-4. Despliega. Railway te da una URL pública tipo
-   `https://filmvault-backend-production.up.railway.app`.
-5. Verifica con `GET /api/health`.
-6. Copia esa URL: la necesitas para configurar el frontend
-   (`src/utils/apiConfig.js` en `FilmVault-FrontEnd`).
-
----
-
 ## 📁 Estructura
 
 ```
