@@ -28,6 +28,12 @@ router.get('/search', async (req, res, next) => {
 });
 
 router.get('/movie/:id', async (req, res, next) => {
+   // Los ids de TMDB son siempre enteros; sin esta validación, :id viajaba sin
+   // encodear hasta la URL de TMDB (ver tmdb.js) y podía inyectar segmentos de
+   // ruta o parámetros de query adicionales hacia la API externa.
+   if (!/^\d+$/.test(req.params.id)) {
+      return res.status(400).json({ error: 'El id de película debe ser numérico.' });
+   }
    try {
       res.json(await tmdb.detail(req.params.id));
    } catch (err) {

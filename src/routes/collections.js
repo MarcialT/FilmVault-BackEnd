@@ -9,7 +9,7 @@ router.post('/', async (req, res, next) => {
       const { id, name, description, color, coverMovieId, createdAt } = req.body || {};
       if (!id || !name) return res.status(400).json({ error: 'Faltan campos requeridos: id, name.' });
 
-      await query(
+      const result = await query(
          `insert into collections (id, user_id, name, description, color, cover_movie_id, sort_order, created_at)
           values ($1, $2, $3, $4, $5, $6,
                   coalesce((select max(sort_order) + 1 from collections where user_id = $2), 0),
@@ -22,6 +22,14 @@ router.post('/', async (req, res, next) => {
           where collections.user_id = $2`,
          [id, req.userId, name, description || '', color || null, coverMovieId || null, createdAt || null]
       );
+
+      // El WHERE del ON CONFLICT hace que el UPDATE no afecte ninguna fila si el
+      // id ya pertenece a OTRO usuario (colisión de id client-generado): sin este
+      // chequeo, el cliente creía haber guardado la colección cuando en realidad
+      // el servidor no escribió nada.
+      if (result.rowCount === 0) {
+         return res.status(409).json({ error: 'Ese id de colección ya está en uso por otro usuario.' });
+      }
 
       res.status(204).end();
    } catch (err) {
