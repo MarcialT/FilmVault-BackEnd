@@ -5,11 +5,10 @@ cache de películas de FilmVault en **PostgreSQL** (pensado para **Supabase**),
 y que además hace de **proxy de TMDB** para no exponer la API key en el
 navegador.
 
-No hay login: cada visitante del front recibe un `x-user-id` (UUID) que se
-genera una vez en el navegador y se guarda en `localStorage`. El backend usa
-ese header para separar los datos de cada persona — sin contraseñas, pero con
-persistencia real en base de datos (a diferencia de la versión anterior que
-solo usaba `localStorage`).
+La identidad la maneja **Supabase Auth** (email + contraseña): el frontend
+inicia sesión contra Supabase y manda el JWT resultante en
+`Authorization: Bearer <token>`; el backend lo verifica contra Supabase
+(`auth.getUser`) en cada request antes de tocar los datos de ese usuario.
 
 ---
 
@@ -32,8 +31,8 @@ solo usaba `localStorage`).
 | PUT    | `/api/reviews/:movieId`            | Crea/actualiza la reseña personal de una película.      |
 | DELETE | `/api/reviews/:movieId`            | Elimina la reseña de una película.                      |
 
-Todas las rutas excepto `/api/health` y `/api/tmdb/*` requieren el header
-`x-user-id: <uuid>`.
+Todas las rutas excepto `/api/health` y `/api/tmdb/*` requieren
+`Authorization: Bearer <access_token>` de una sesión válida de Supabase Auth.
 
 ---
 
@@ -41,10 +40,14 @@ Todas las rutas excepto `/api/health` y `/api/tmdb/*` requieren el header
 
 ```bash
 npm install
-cp .env.example .env      # completa DATABASE_URL y TMDB_API_KEY
-npm run migrate           # crea las tablas en la base de datos
+cp .env.example .env      # completa DATABASE_URL, TMDB_API_KEY, SUPABASE_URL, SUPABASE_SECRET_KEY
+npm run migrate           # crea/actualiza las tablas en la base de datos
 npm run dev                # http://localhost:4000
 ```
+
+`SUPABASE_URL` y `SUPABASE_SECRET_KEY` salen del mismo proyecto de Supabase
+usado para la base de datos (**Project Settings → API**). La secret key
+**nunca** debe llegar al frontend — solo se usa aquí para verificar tokens.
 
 ---
 
@@ -76,9 +79,12 @@ npm run dev                # http://localhost:4000
 3. En **Variables**, agrega:
    - `DATABASE_URL` → la cadena de Supabase.
    - `TMDB_API_KEY` → tu API key de <https://www.themoviedb.org/settings/api>.
+   - `SUPABASE_URL` / `SUPABASE_SECRET_KEY` → de **Project Settings → API**.
    - `CORS_ORIGIN` → la URL de tu frontend en Vercel (ej.
      `https://filmvault.vercel.app`). Puedes poner varias separadas por coma.
    - Railway ya inyecta `PORT` automáticamente, no hace falta definirlo.
+   - Requiere **Node.js 22+** (`@supabase/supabase-js` necesita WebSocket
+     nativo); ya está fijado en `engines` de `package.json`.
 4. Despliega. Railway te da una URL pública tipo
    `https://filmvault-backend-production.up.railway.app`.
 5. Verifica con `GET /api/health`.
@@ -94,10 +100,11 @@ FilmVault-Backend/
 ├── src/
 │   ├── server.js          # app Express, CORS, middlewares, montaje de rutas
 │   ├── db.js               # pool de PostgreSQL
+│   ├── supabaseAdmin.js      # cliente Supabase (verifica JWTs de sesión)
 │   ├── tmdb.js              # cliente TMDB con cache en memoria
 │   ├── util.js               # uuid() / nowISO()
-│   ├── middleware/user.js     # exige y valida x-user-id
+│   ├── middleware/user.js     # verifica el JWT de Authorization: Bearer
 │   └── routes/                # state, collections, movies, reviews, tmdb
-├── migrations/001_init.sql     # esquema SQL
-└── scripts/migrate.js           # aplica la migración vía DATABASE_URL
+├── migrations/                 # 001 esquema, 002 FK reviews, 003 Supabase Auth
+└── scripts/migrate.js           # aplica migraciones pendientes vía DATABASE_URL
 ```
