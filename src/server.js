@@ -10,6 +10,8 @@ import stateRoutes from './routes/state.js';
 import collectionsRoutes from './routes/collections.js';
 import moviesRoutes from './routes/movies.js';
 import reviewsRoutes from './routes/reviews.js';
+import usersRoutes from './routes/users.js';
+import authRoutes from './routes/auth.js';
 
 const app = express();
 
@@ -36,6 +38,8 @@ app.use(
 app.get('/api/health', (req, res) => res.json({ ok: true, service: 'filmvault-backend' }));
 
 app.use('/api/tmdb', tmdbRoutes);
+app.use('/api/users', usersRoutes);
+app.use('/api/auth', authRoutes);
 
 app.use('/api/state', requireUser, stateRoutes);
 app.use('/api/collections', requireUser, collectionsRoutes);

@@ -4,11 +4,7 @@ import { uuid, nowISO } from '../util.js';
 
 const router = Router();
 
-const DEFAULT_COLLECTIONS = [
-   { name: 'Pendientes', description: 'Peliculas que quiero ver', color: '#6d6cff' },
-   { name: 'Vistas', description: 'Peliculas que ya vi', color: '#2ecc71' },
-   { name: 'Favoritas', description: 'Mis imprescindibles', color: '#f5c518' },
-];
+const DEFAULT_COLLECTIONS = [{ name: 'Favoritas', description: 'Mis imprescindibles', color: '#f5c518' }];
 
 async function seedDefaultCollectionsIfEmpty(userId) {
    // pg_advisory_xact_lock serializa este bloque por usuario: si dos pestañas

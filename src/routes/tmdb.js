@@ -3,17 +3,12 @@ import * as tmdb from '../tmdb.js';
 
 const router = Router();
 
-router.get('/popular', async (req, res, next) => {
-   try {
-      res.json(await tmdb.popular());
-   } catch (err) {
-      next(err);
+router.get('/provider/:id', async (req, res, next) => {
+   if (!/^\d+$/.test(req.params.id)) {
+      return res.status(400).json({ error: 'El id de plataforma debe ser numérico.' });
    }
-});
-
-router.get('/trending', async (req, res, next) => {
    try {
-      res.json(await tmdb.trending());
+      res.json(await tmdb.byProvider(req.params.id));
    } catch (err) {
       next(err);
    }

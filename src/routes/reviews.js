@@ -4,6 +4,25 @@ import { uuid } from '../util.js';
 
 const router = Router();
 
+// Reseñas de otros usuarios sobre esta pelicula (la propia se maneja aparte,
+// vía /api/state, para no duplicarla en la vista de detalle).
+router.get('/:movieId', async (req, res, next) => {
+   try {
+      const { rows } = await query(
+         `select r.movie_id as "movieId", r.rating, r.comment, r.updated_at as "updatedAt",
+                 coalesce(u.username, 'Usuario') as username
+          from reviews r
+          join users u on u.id = r.user_id
+          where r.movie_id = $1 and r.user_id <> $2
+          order by r.updated_at desc`,
+         [req.params.movieId, req.userId]
+      );
+      res.json(rows);
+   } catch (err) {
+      next(err);
+   }
+});
+
 router.put('/:movieId', async (req, res, next) => {
    try {
       const { rating, comment } = req.body || {};

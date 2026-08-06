@@ -17,8 +17,7 @@ inicia sesión contra Supabase y manda el JWT resultante en
 | Método | Ruta                              | Qué hace                                              |
 |--------|-----------------------------------|--------------------------------------------------------|
 | GET    | `/api/health`                     | Chequeo de salud (sin auth).                           |
-| GET    | `/api/tmdb/popular`                | Proxy TMDB: populares.                                  |
-| GET    | `/api/tmdb/trending`               | Proxy TMDB: tendencia semanal.                          |
+| GET    | `/api/tmdb/provider/:id`           | Proxy TMDB: descubrir por plataforma de streaming.      |
 | GET    | `/api/tmdb/search?q=`              | Proxy TMDB: búsqueda.                                   |
 | GET    | `/api/tmdb/movie/:id`              | Proxy TMDB: detalle.                                    |
 | GET    | `/api/state`                       | Estado completo del usuario (colecciones+reseñas+cache).|
@@ -28,6 +27,7 @@ inicia sesión contra Supabase y manda el JWT resultante en
 | POST   | `/api/collections/:id/movies`      | Añade una película a la colección.                      |
 | DELETE | `/api/collections/:id/movies/:mid` | Quita una película de la colección.                     |
 | POST   | `/api/movies`                      | Cachea/actualiza el snapshot de una película.           |
+| GET    | `/api/reviews/:movieId`            | Reseñas de otros usuarios sobre esa película.           |
 | PUT    | `/api/reviews/:movieId`            | Crea/actualiza la reseña personal de una película.      |
 | DELETE | `/api/reviews/:movieId`            | Elimina la reseña de una película.                      |
 

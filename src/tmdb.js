@@ -73,13 +73,13 @@ async function get(endpoint, params = {}) {
    return data;
 }
 
-export async function popular() {
-   const data = await get('/movie/popular', { page: 1 });
-   return (data.results ?? []).map(normalizeListItem);
-}
-
-export async function trending() {
-   const data = await get('/trending/movie/week');
+export async function byProvider(providerId) {
+   const data = await get('/discover/movie', {
+      with_watch_providers: providerId,
+      watch_region: REGION,
+      sort_by: 'popularity.desc',
+      page: 1,
+   });
    return (data.results ?? []).map(normalizeListItem);
 }
 
